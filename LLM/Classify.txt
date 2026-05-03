@@ -1,0 +1,27 @@
+prompt
+implement the loaddataset and trainandevaluate methods in the classify class
+loaddataset should load a csv file and set the last column as the class
+trainandevaluate should use weka logistic classifier and evaluate with 10 fold cross validation and seed 1
+the methods should work for any csv where the class is the last column
+
+public static Instances loadDataset(File data) throws IOException {
+    CSVLoader loader = new CSVLoader();
+    loader.setSource(data);
+    Instances dataset = loader.getDataSet();
+    dataset.setClassIndex(dataset.numAttributes() - 1); // Set last column as class
+    return dataset;
+}
+
+/**
+ * Trains and evaluates the "logistic" classifier on the given dataset.
+ * For the evaluation, we apply a 10-fold cross-validation using a start seed with a value of 1.
+ * @param dataset The dataset to train and evaluate the logistic classifier on.
+ * @return the evaluation object hosting the evaluation results.
+ * @throws Exception if the classifier could not be generated successfully.
+ */
+public static Evaluation trainAndEvaluate(Instances dataset) throws Exception {
+    Logistic logistic = new Logistic();
+    Evaluation eval = new Evaluation(dataset);
+    eval.crossValidateModel(logistic, dataset, 10, new Random(1));
+    return eval;
+}

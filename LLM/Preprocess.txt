@@ -1,0 +1,54 @@
+prompt:
+implement the collectcsvbody method in the preprocess class so that it writes a csv row for each code snippet file
+the csv should have the columns file numberlines tokenentropy halsteadvolume cyclomaticcomplexity truth
+each feature value should be rounded to two decimal places
+the truth column should be y if the mean rater score from the truth file is greater than or equal to truth_threshold otherwise n
+sort the rows by filename 1.jsnp 2.jsnp 3.jsnp ...
+
+public static void collectCSVBody(Path sourceDir, File truth, StringBuilder csv, List<FeatureMetric> featureMetrics) throws IOException {
+        // Step 1: Read the mean values from the last line of the truth file (meanValues[1] is for 1.jsnp, meanValues[2] for 2.jsnp, etc.)
+        String[] meanValues = null;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(truth))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.startsWith("Mean")) {
+                    meanValues = line.split(",");
+                }
+            }
+        }
+        if (meanValues == null) return;
+
+        // Step 2: Get all .jsnp files and sort them numerically by filename
+        File[] files = sourceDir.toFile().listFiles((dir, name) -> name.endsWith(".jsnp"));
+        if (files == null) return;
+        java.util.Arrays.sort(files, java.util.Comparator.comparingInt(f -> Integer.parseInt(f.getName().replace(".jsnp", ""))));
+
+        // Step 3: For each snippet, compute and append CSV row
+        for (File file : files) {
+            String fileName = file.getName();
+            String code = java.nio.file.Files.readString(file.toPath());
+
+            // Compute features
+            String[] featureValues = new String[featureMetrics.size()];
+            for (int i = 0; i < featureMetrics.size(); i++) {
+                double value = featureMetrics.get(i).computeMetric(code);
+                featureValues[i] = String.format("%.2f", value);
+            }
+
+            // Get the mean value for this file (1.jsnp -> meanValues[1], 2.jsnp -> meanValues[2], etc.)
+            int snippetIndex = Integer.parseInt(fileName.replace(".jsnp", ""));
+            double meanScore = Double.parseDouble(meanValues[snippetIndex].trim());
+            String truthValue = meanScore >= TRUTH_THRESHOLD ? "Y" : "N";
+
+            // Write CSV row: File,NumberLines,TokenEntropy,HalsteadVolume,Truth (no trailing comma)
+            csv.append(fileName).append(",");
+            for (int i = 0; i < featureMetrics.size(); i++) {
+                csv.append(featureValues[i]);
+                if (i < featureMetrics.size() - 1) {
+                    csv.append(",");
+                }
+            }
+            csv.append(",").append(truthValue).append("\n");
+        }
+    }
+
